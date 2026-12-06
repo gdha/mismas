@@ -14,6 +14,7 @@
 #include <sys/resource.h>
 
 static volatile pid_t cpid_cmd = 0;
+static volatile pid_t cpgid_cmd = 0;
 
 /*
  * Note: only async-signal-safe functions should be called from signal handlers.
@@ -67,16 +68,16 @@ static void on_timeout(int sig)
      * Ignore exit status — there may be a race where the child exited
      * between the timeout firing and now.
      */
-    ret = kill(cpid_cmd, SIGTERM);
+    ret = kill(-cpgid_cmd, SIGTERM);
     if (ret == -1) {
-        write_err("kill(SIGTERM) failed\n");
+        write_err("kill(process group, SIGTERM) failed\n");
     } else {
         /*
          * Give the child 10 seconds to clean up, then force-kill it.
          * The SIGCHLD handler will exit this process once the child is gone.
          */
         sleep(10);
-        kill(cpid_cmd, SIGKILL);
+        kill(-cpgid_cmd, SIGKILL);
     }
 
     /* Wait for SIGCHLD handler to pick up the debris */
@@ -134,11 +135,29 @@ int main(int argc, char *argv[])
 
     if (cpid_cmd == 0) {
         /* Child: replace image with the requested command */
+        if (setpgid(0, 0) == -1) {
+            fprintf(stderr, "%s: setpgid: %s\n", progname, strerror(errno));
+            _exit(2);
+        }
         execvp(cmd, argv);
         /* execvp only returns on error */
         fprintf(stderr, "%s: execvp '%s': %s\n", progname, cmd, strerror(errno));
         _exit(2);
     } else {
+        /*
+         * The child establishes its own process group before exec. Repeat
+         * that operation here to cover the scheduling race where the parent
+         * runs first; EACCES means the child already exec'd successfully.
+         */
+        cpgid_cmd = cpid_cmd;
+        if (setpgid(cpid_cmd, cpid_cmd) == -1 &&
+            errno != EACCES && errno != ESRCH) {
+            perror("setpgid");
+            kill(cpid_cmd, SIGKILL);
+            waitpid(cpid_cmd, NULL, 0);
+            exit(2);
+        }
+
         /* Parent: arm the timeout via SIGALRM */
         struct sigaction sa_alrm;
         memset(&sa_alrm, 0, sizeof(sa_alrm));
