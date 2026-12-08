@@ -107,7 +107,7 @@ Handle with care; do **not** execute the generated script on a live system.
 ### rear2docker.sh
 Runs `rear mkrescue` and imports the resulting root filesystem into a Docker image,
 then drops you into an interactive container shell. Useful for inspecting or testing
- a ReaR rescue environment without booting it.
+a ReaR rescue environment without booting it.
 
 ### rebase_myfork_rear.sh
 Rebases a personal fork of [Relax-and-Recover (ReaR)](https://github.com/rear/rear)
