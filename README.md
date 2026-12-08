@@ -49,6 +49,25 @@ Usage: ./timeout seconds cmd args
 
 ## Shell scripts
 
+### chain-p256-audit.sh
+Audits the certificates sent by TLS servers and reports CA certificates with ECDSA P-256
+public keys. It reports the leaf key separately and distinguishes CA certificates from other
+chain certificates. Requires `openssl` and a `timeout` command (the repository's `timeout`
+program can also be used).
+
+Pass hosts as arguments or provide one host per input line. Ports default to 443; use `-p`
+to set a shared port, or include a port with an individual hostname. IPv6 addresses with an
+explicit port should be bracketed.
+
+```bash
+./chain-p256-audit.sh example.com example.org:8443
+printf '%s\n' example.com '[2001:db8::1]:443' | ./chain-p256-audit.sh -t 20
+```
+
+The report covers the peer-supplied chain observed during the handshake. Servers may omit
+roots or serve alternate chains, so verify the actual certification path built by target
+browsers/platforms. This script does not check hybrid TLS key exchange.
+
 ### check_write_access.sh
 Walks a directory tree and produces a CSV file listing every directory alongside
 the groups that hold `rwx` ACL permissions on it. Works on Linux, HP-UX and Solaris.
@@ -88,7 +107,7 @@ Handle with care; do **not** execute the generated script on a live system.
 ### rear2docker.sh
 Runs `rear mkrescue` and imports the resulting root filesystem into a Docker image,
 then drops you into an interactive container shell. Useful for inspecting or testing
-a ReaR rescue environment without booting it.
+ a ReaR rescue environment without booting it.
 
 ### rebase_myfork_rear.sh
 Rebases a personal fork of [Relax-and-Recover (ReaR)](https://github.com/rear/rear)
